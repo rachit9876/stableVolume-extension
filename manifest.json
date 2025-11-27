@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Loudness Normalizer",
-  "version": "1.0",
+  "version": "1.1",
   "description": "Real-time loudness normalization to -23 LUFS",
-  "permissions": ["tabCapture", "activeTab"],
+  "permissions": ["tabCapture", "activeTab", "offscreen", "storage"],
   "action": {
     "default_popup": "popup.html"
   },

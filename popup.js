@@ -6,64 +6,33 @@ const ctx = canvas.getContext('2d');
 const inputLUFS = document.getElementById('inputLUFS');
 const outputLUFS = document.getElementById('outputLUFS');
 
-let audioContext = null;
-let currentStream = null;
 let isActive = false;
 let inputHistory = [];
 let outputHistory = [];
 const maxHistory = 100;
 
-let keepAlivePort = null;
+// Poll storage for updates from offscreen document
+let pollInterval = null;
 
-class KWeightFilter {
-  constructor(ctx) {
-    this.highShelf = ctx.createBiquadFilter();
-    this.highShelf.type = 'highshelf';
-    this.highShelf.frequency.value = 1681.97;
-    this.highShelf.gain.value = 3.99;
-    this.highShelf.Q.value = 0.7071;
-    this.highPass = ctx.createBiquadFilter();
-    this.highPass.type = 'highpass';
-    this.highPass.frequency.value = 38.13;
-    this.highPass.Q.value = 0.5;
+function updateStatus(active, message = null) {
+  isActive = active;
+  if (message) {
+    status.textContent = message;
+  } else {
+    status.textContent = isActive ? 'Active - Normalizing to -23 LUFS' : 'Inactive';
   }
-  connect(dest) {
-    this.highShelf.connect(this.highPass);
-    this.highPass.connect(dest);
-    return this.highShelf;
-  }
-}
-
-class LUFSMeter {
-  constructor(ctx) {
-    this.kFilter = new KWeightFilter(ctx);
-    this.analyser = ctx.createAnalyser();
-    this.analyser.fftSize = 2048;
-    this.analyser.smoothingTimeConstant = 0;
-    this.kFilter.connect(this.analyser);
-    this.buffer = new Float32Array(this.analyser.fftSize);
-  }
-  getInput() { return this.kFilter.highShelf; }
-  getMomentaryLUFS() {
-    this.analyser.getFloatTimeDomainData(this.buffer);
-    let sum = 0;
-    for (let i = 0; i < this.buffer.length; i++) sum += this.buffer[i] * this.buffer[i];
-    const ms = sum / this.buffer.length;
-    return ms < 1e-10 ? -70 : -0.691 + 10 * Math.log10(ms);
-  }
-}
-
-function updateStatus() {
-  status.textContent = isActive ? 'Active - Normalizing to -23 LUFS' : 'Inactive';
   status.className = isActive ? 'active' : 'inactive';
+  startBtn.disabled = isActive;
+  stopBtn.disabled = !isActive;
 }
 
 function drawGraph() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  
+
   ctx.fillStyle = '#f0f0f0';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  
+
+  // Grid lines
   ctx.strokeStyle = '#ddd';
   ctx.lineWidth = 1;
   for (let i = -70; i <= 0; i += 10) {
@@ -73,7 +42,8 @@ function drawGraph() {
     ctx.lineTo(canvas.width, canvas.height - y);
     ctx.stroke();
   }
-  
+
+  // Target line at -23 LUFS
   const targetY = ((-23 + 70) / 70) * canvas.height;
   ctx.strokeStyle = '#4CAF50';
   ctx.lineWidth = 2;
@@ -83,7 +53,8 @@ function drawGraph() {
   ctx.lineTo(canvas.width, canvas.height - targetY);
   ctx.stroke();
   ctx.setLineDash([]);
-  
+
+  // Input history line (orange)
   if (inputHistory.length > 1) {
     ctx.strokeStyle = '#ff5722';
     ctx.lineWidth = 2;
@@ -96,7 +67,8 @@ function drawGraph() {
     }
     ctx.stroke();
   }
-  
+
+  // Output history line (blue)
   if (outputHistory.length > 1) {
     ctx.strokeStyle = '#2196F3';
     ctx.lineWidth = 2;
@@ -109,7 +81,8 @@ function drawGraph() {
     }
     ctx.stroke();
   }
-  
+
+  // Labels
   ctx.fillStyle = '#666';
   ctx.font = '10px Arial';
   ctx.fillText('0 LUFS', 5, 15);
@@ -117,98 +90,151 @@ function drawGraph() {
   ctx.fillText('-70 LUFS', 5, canvas.height - 5);
 }
 
-startBtn.addEventListener('click', () => {
-  if (isActive) return;
-  
-  keepAlivePort = chrome.runtime.connect({ name: 'keepAlive' });
-  
-  chrome.tabCapture.capture({ audio: true }, (stream) => {
-    if (chrome.runtime.lastError) {
-      alert('Error: ' + chrome.runtime.lastError.message);
-      return;
-    }
-    
-    currentStream = stream;
-    audioContext = new AudioContext();
-    
-    const source = audioContext.createMediaStreamSource(stream);
-    const gain = audioContext.createGain();
-    const compressor = audioContext.createDynamicsCompressor();
-    compressor.threshold.value = -6;
-    compressor.knee.value = 0;
-    compressor.ratio.value = 20;
-    compressor.attack.value = 0.003;
-    compressor.release.value = 0.25;
-    
-    const inputMeter = new LUFSMeter(audioContext);
-    const outputMeter = new LUFSMeter(audioContext);
-    const splitter = audioContext.createChannelSplitter(2);
-    const merger = audioContext.createChannelMerger(2);
-    
-    source.connect(splitter);
-    splitter.connect(inputMeter.getInput(), 0);
-    splitter.connect(merger, 0, 0);
-    splitter.connect(merger, 1, 1);
-    merger.connect(gain);
-    gain.connect(outputMeter.getInput());
-    outputMeter.kFilter.connect(compressor);
-    compressor.connect(audioContext.destination);
-    
-    isActive = true;
-    updateStatus();
-    
-    let currentGain = 1.0;
-    function update() {
-      if (!isActive) return;
-      
-      const inLUFS = inputMeter.getMomentaryLUFS();
-      const outLUFS = outputMeter.getMomentaryLUFS();
-      
-      if (inLUFS > -70) {
-        const targetGain = Math.pow(10, (-23 - inLUFS) / 20);
-        const clamped = Math.max(0.1, Math.min(10, targetGain));
-        currentGain += (clamped - currentGain) * 0.1;
-        gain.gain.setTargetAtTime(currentGain, audioContext.currentTime, 0.1);
-        
-        inputHistory.push(inLUFS);
-        outputHistory.push(outLUFS);
-        if (inputHistory.length > maxHistory) {
-          inputHistory.shift();
-          outputHistory.shift();
-        }
-        
-        inputLUFS.textContent = inLUFS.toFixed(1);
-        outputLUFS.textContent = outLUFS.toFixed(1);
-        drawGraph();
+async function pollStorageForUpdates() {
+  try {
+    const data = await chrome.storage.local.get([
+      'isActive',
+      'currentInputLUFS',
+      'currentOutputLUFS',
+      'inputHistory',
+      'outputHistory'
+    ]);
+
+    if (data.isActive) {
+      updateStatus(true);
+
+      if (data.currentInputLUFS !== null && data.currentInputLUFS !== undefined) {
+        inputLUFS.textContent = data.currentInputLUFS.toFixed(1);
       }
-      
-      requestAnimationFrame(update);
+      if (data.currentOutputLUFS !== null && data.currentOutputLUFS !== undefined) {
+        outputLUFS.textContent = data.currentOutputLUFS.toFixed(1);
+      }
+
+      if (data.inputHistory && data.inputHistory.length > 0) {
+        inputHistory = data.inputHistory;
+      }
+      if (data.outputHistory && data.outputHistory.length > 0) {
+        outputHistory = data.outputHistory;
+      }
+
+      drawGraph();
+    } else if (isActive && !data.isActive) {
+      // Processing stopped externally
+      updateStatus(false);
+      inputLUFS.textContent = '--';
+      outputLUFS.textContent = '--';
+      inputHistory = [];
+      outputHistory = [];
+      drawGraph();
     }
-    update();
-  });
+  } catch (error) {
+    console.error('Error polling storage:', error);
+  }
+}
+
+function startPolling() {
+  if (pollInterval) clearInterval(pollInterval);
+  pollInterval = setInterval(pollStorageForUpdates, 100); // 10 FPS update
+}
+
+function stopPolling() {
+  if (pollInterval) {
+    clearInterval(pollInterval);
+    pollInterval = null;
+  }
+}
+
+startBtn.addEventListener('click', async () => {
+  if (isActive) return;
+
+  updateStatus(false, 'Starting...');
+  startBtn.disabled = true;
+
+  try {
+    // Get the current active tab
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+
+    if (!tab || !tab.id) {
+      throw new Error('No active tab found');
+    }
+
+    // Send message to background script to start capture
+    const response = await chrome.runtime.sendMessage({
+      target: 'background',
+      action: 'startCapture',
+      tabId: tab.id
+    });
+
+    if (response.success) {
+      updateStatus(true);
+      startPolling();
+    } else {
+      throw new Error(response.error || 'Failed to start capture');
+    }
+  } catch (error) {
+    console.error('Error starting normalization:', error);
+    updateStatus(false, 'Error: ' + error.message);
+    startBtn.disabled = false;
+  }
 });
 
-stopBtn.addEventListener('click', () => {
-  isActive = false;
-  if (currentStream) {
-    currentStream.getTracks().forEach(t => t.stop());
-    currentStream = null;
+stopBtn.addEventListener('click', async () => {
+  if (!isActive) return;
+
+  updateStatus(true, 'Stopping...');
+  stopBtn.disabled = true;
+
+  try {
+    // Send message to background script to stop capture
+    const response = await chrome.runtime.sendMessage({
+      target: 'background',
+      action: 'stopCapture'
+    });
+
+    if (response.success) {
+      stopPolling();
+      updateStatus(false);
+      inputLUFS.textContent = '--';
+      outputLUFS.textContent = '--';
+      inputHistory = [];
+      outputHistory = [];
+      drawGraph();
+    } else {
+      throw new Error(response.error || 'Failed to stop capture');
+    }
+  } catch (error) {
+    console.error('Error stopping normalization:', error);
+    updateStatus(false, 'Error: ' + error.message);
+    stopBtn.disabled = false;
   }
-  if (audioContext) {
-    audioContext.close();
-    audioContext = null;
-  }
-  if (keepAlivePort) {
-    keepAlivePort.disconnect();
-    keepAlivePort = null;
-  }
-  inputHistory = [];
-  outputHistory = [];
-  inputLUFS.textContent = '--';
-  outputLUFS.textContent = '--';
-  drawGraph();
-  updateStatus();
 });
 
-updateStatus();
-drawGraph();
+// Initialize on popup open
+async function initialize() {
+  try {
+    // Check if already active
+    const data = await chrome.storage.local.get(['isActive', 'inputHistory', 'outputHistory']);
+
+    if (data.isActive) {
+      inputHistory = data.inputHistory || [];
+      outputHistory = data.outputHistory || [];
+      updateStatus(true);
+      startPolling();
+    } else {
+      updateStatus(false);
+    }
+
+    drawGraph();
+  } catch (error) {
+    console.error('Error initializing popup:', error);
+    updateStatus(false);
+    drawGraph();
+  }
+}
+
+// Cleanup on popup close
+window.addEventListener('unload', () => {
+  stopPolling();
+});
+
+initialize();
