@@ -2,86 +2,745 @@
 <html>
 <head>
   <style>
+    :root {
+      --bg-primary: #1a1a2e;
+      --bg-secondary: #16213e;
+      --bg-tertiary: #0f3460;
+      --accent: #e94560;
+      --accent-hover: #ff6b6b;
+      --text-primary: #ffffff;
+      --text-secondary: #a0a0a0;
+      --success: #00d26a;
+      --warning: #ffc107;
+      --border: #2d3748;
+      --graph-input: #ff6b6b;
+      --graph-output: #4ecdc4;
+      --graph-gain: #feca57;
+      --graph-target: #00d26a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
     body {
-      width: 350px;
-      padding: 15px;
-      font-family: Arial, sans-serif;
-    }
-    h3 {
-      margin: 0 0 15px 0;
-      font-size: 16px;
-    }
-    button {
-      width: 100%;
-      padding: 10px;
-      font-size: 14px;
-      cursor: pointer;
-      border: none;
-      border-radius: 4px;
-      margin-bottom: 10px;
-    }
-    #startBtn {
-      background: #4CAF50;
-      color: white;
-    }
-    #startBtn:disabled {
-      background: #a5d6a7;
-      cursor: not-allowed;
-    }
-    #stopBtn {
-      background: #f44336;
-      color: white;
-    }
-    #stopBtn:disabled {
-      background: #ef9a9a;
-      cursor: not-allowed;
-    }
-    #status {
-      text-align: center;
-      padding: 8px;
-      border-radius: 4px;
+      width: 420px;
+      min-height: 500px;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       font-size: 13px;
+    }
+
+    /* Header */
+    .header {
+      background: linear-gradient(135deg, var(--bg-secondary), var(--bg-tertiary));
+      padding: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header h1 {
+      font-size: 18px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .header h1 .version {
+      font-size: 11px;
+      background: var(--accent);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 500;
+    }
+
+    .header .subtitle {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    /* Tab Selector */
+    .tabs-section {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tabs-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       margin-bottom: 10px;
     }
-    .active {
-      background: #e8f5e9;
-      color: #2e7d32;
+
+    .tabs-header h3 {
+      font-size: 12px;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      letter-spacing: 0.5px;
     }
-    .inactive {
-      background: #ffebee;
-      color: #c62828;
-    }
-    canvas {
-      width: 100%;
-      height: 120px;
-      border: 1px solid #ddd;
-      border-radius: 4px;
-      background: #f9f9f9;
-    }
-    #metrics {
+
+    .tabs-header .tab-count {
       font-size: 11px;
-      margin-top: 8px;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 5px;
+      background: var(--bg-tertiary);
+      padding: 2px 8px;
+      border-radius: 10px;
     }
-    .metric {
-      padding: 5px;
-      background: #f5f5f5;
+
+    .tab-list {
+      max-height: 150px;
+      overflow-y: auto;
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .tab-item {
+      display: flex;
+      align-items: center;
+      padding: 10px 12px;
+      gap: 10px;
+      cursor: pointer;
+      transition: background 0.2s;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tab-item:last-child {
+      border-bottom: none;
+    }
+
+    .tab-item:hover {
+      background: var(--bg-tertiary);
+    }
+
+    .tab-item.active {
+      background: rgba(233, 69, 96, 0.2);
+    }
+
+    .tab-item .tab-icon {
+      width: 20px;
+      height: 20px;
+      border-radius: 4px;
+      background: var(--bg-tertiary);
+      flex-shrink: 0;
+    }
+
+    .tab-item .tab-info {
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .tab-item .tab-title {
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tab-item .tab-url {
+      font-size: 10px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tab-item .tab-status {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .tab-item .tab-status.active {
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+    }
+
+    .tab-item .tab-status.audible {
+      background: var(--warning);
+    }
+
+    .no-tabs {
+      padding: 20px;
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+
+    /* Controls */
+    .controls {
+      padding: 12px 16px;
+      display: flex;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .btn {
+      flex: 1;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 500;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-primary {
+      background: var(--success);
+      color: white;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #00b85d;
+      transform: translateY(-1px);
+    }
+
+    .btn-danger {
+      background: var(--accent);
+      color: white;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-small {
+      padding: 6px 12px;
+      font-size: 11px;
+    }
+
+    /* Metrics Display */
+    .metrics-section {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .metric-card {
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+      border: 1px solid var(--border);
+    }
+
+    .metric-card .label {
+      font-size: 10px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    .metric-card .value {
+      font-size: 18px;
+      font-weight: 600;
+      font-family: 'Consolas', monospace;
+    }
+
+    .metric-card .unit {
+      font-size: 10px;
+      color: var(--text-secondary);
+    }
+
+    .metric-card.input .value { color: var(--graph-input); }
+    .metric-card.output .value { color: var(--graph-output); }
+    .metric-card.gain .value { color: var(--graph-gain); }
+    .metric-card.target .value { color: var(--graph-target); }
+
+    /* Graph Section */
+    .graph-section {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .graph-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .graph-header h3 {
+      font-size: 12px;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      letter-spacing: 0.5px;
+    }
+
+    .graph-controls {
+      display: flex;
+      gap: 6px;
+    }
+
+    .graph-btn {
+      padding: 4px 8px;
+      font-size: 10px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .graph-btn:hover, .graph-btn.active {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      border-color: var(--accent);
+    }
+
+    .graph-container {
+      position: relative;
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    #graph {
+      width: 100%;
+      height: 140px;
+      display: block;
+    }
+
+    .graph-legend {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      padding: 8px;
+      background: var(--bg-secondary);
+      border-top: 1px solid var(--border);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      color: var(--text-secondary);
+    }
+
+    .legend-color {
+      width: 12px;
+      height: 3px;
+      border-radius: 1px;
+    }
+
+    .legend-color.input { background: var(--graph-input); }
+    .legend-color.output { background: var(--graph-output); }
+    .legend-color.target { background: var(--graph-target); border-style: dashed; }
+    .legend-color.gain { background: var(--graph-gain); }
+
+    /* Settings Section */
+    .settings-section {
+      padding: 12px 16px;
+    }
+
+    .settings-toggle {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      padding: 8px 0;
+    }
+
+    .settings-toggle h3 {
+      font-size: 12px;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      letter-spacing: 0.5px;
+    }
+
+    .settings-toggle .arrow {
+      transition: transform 0.2s;
+      flex-shrink: 0;
+    }
+
+    .settings-toggle.open .arrow {
+      transform: rotate(180deg);
+    }
+
+    .btn svg {
+      flex-shrink: 0;
+    }
+
+    .header h1 svg {
+      flex-shrink: 0;
+    }
+
+    .settings-panel {
+      display: none;
+      padding-top: 12px;
+    }
+
+    .settings-panel.open {
+      display: block;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .setting-label {
+      font-size: 12px;
+      color: var(--text-primary);
+    }
+
+    .setting-label .hint {
+      font-size: 10px;
+      color: var(--text-secondary);
+      display: block;
+    }
+
+    .setting-input {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    input[type="range"] {
+      width: 100px;
+      height: 4px;
+      -webkit-appearance: none;
+      background: var(--bg-tertiary);
+      border-radius: 2px;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      background: var(--accent);
+      border-radius: 50%;
+      cursor: pointer;
+    }
+
+    .setting-value {
+      font-family: 'Consolas', monospace;
+      font-size: 11px;
+      min-width: 45px;
+      text-align: right;
+      color: var(--accent);
+    }
+
+    .toggle-switch {
+      position: relative;
+      width: 40px;
+      height: 20px;
+    }
+
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: var(--bg-tertiary);
+      transition: 0.3s;
+      border-radius: 20px;
+    }
+
+    .toggle-slider:before {
+      position: absolute;
+      content: "";
+      height: 14px;
+      width: 14px;
+      left: 3px;
+      bottom: 3px;
+      background-color: var(--text-secondary);
+      transition: 0.3s;
+      border-radius: 50%;
+    }
+
+    .toggle-switch input:checked + .toggle-slider {
+      background-color: var(--accent);
+    }
+
+    .toggle-switch input:checked + .toggle-slider:before {
+      transform: translateX(20px);
+      background-color: white;
+    }
+
+    /* Status Bar */
+    .status-bar {
+      padding: 8px 16px;
+      background: var(--bg-secondary);
+      font-size: 11px;
+      color: var(--text-secondary);
+      text-align: center;
+      border-top: 1px solid var(--border);
+    }
+
+    .status-bar.active {
+      color: var(--success);
+    }
+
+    .status-bar.error {
+      color: var(--accent);
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--bg-primary);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border);
       border-radius: 3px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--text-secondary);
+    }
+
+    /* Animations */
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .processing {
+      animation: pulse 1.5s infinite;
     }
   </style>
 </head>
 <body>
-  <h3>Loudness Normalizer</h3>
-  <button id="startBtn">Start Normalization</button>
-  <button id="stopBtn">Stop Normalization</button>
-  <div id="status" class="inactive">Inactive</div>
-  <canvas id="graph" width="700" height="240"></canvas>
-  <div id="metrics">
-    <div class="metric">Input: <span id="inputLUFS">--</span> LUFS</div>
-    <div class="metric">Output: <span id="outputLUFS">--</span> LUFS</div>
+  <div class="header">
+    <h1>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" y1="21" x2="4" y2="14"></line>
+        <line x1="4" y1="10" x2="4" y2="3"></line>
+        <line x1="12" y1="21" x2="12" y2="12"></line>
+        <line x1="12" y1="8" x2="12" y2="3"></line>
+        <line x1="20" y1="21" x2="20" y2="16"></line>
+        <line x1="20" y1="12" x2="20" y2="3"></line>
+        <line x1="1" y1="14" x2="7" y2="14"></line>
+        <line x1="9" y1="8" x2="15" y2="8"></line>
+        <line x1="17" y1="16" x2="23" y2="16"></line>
+      </svg>
+      Loudness Normalizer <span class="version">v2.0</span>
+    </h1>
+    <div class="subtitle">Professional multi-tab audio normalization</div>
   </div>
+
+  <div class="tabs-section">
+    <div class="tabs-header">
+      <h3>Browser Tabs</h3>
+      <span class="tab-count" id="tabCount">0 active</span>
+    </div>
+    <div class="tab-list" id="tabList">
+      <div class="no-tabs">Loading tabs...</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-primary" id="startBtn">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"></polygon></svg>
+      Start Selected
+    </button>
+    <button class="btn btn-danger" id="stopBtn" disabled>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
+      Stop Selected
+    </button>
+  </div>
+  <div class="controls">
+    <button class="btn btn-primary btn-small" id="startAllBtn">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"></polygon></svg>
+      Start All
+    </button>
+    <button class="btn btn-danger btn-small" id="stopAllBtn" disabled>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+      Stop All
+    </button>
+  </div>
+
+  <div class="metrics-section">
+    <div class="metrics-grid">
+      <div class="metric-card input">
+        <div class="label">Input</div>
+        <div class="value" id="inputLUFS">--</div>
+        <div class="unit">LUFS</div>
+      </div>
+      <div class="metric-card output">
+        <div class="label">Output</div>
+        <div class="value" id="outputLUFS">--</div>
+        <div class="unit">LUFS</div>
+      </div>
+      <div class="metric-card gain">
+        <div class="label">Gain</div>
+        <div class="value" id="currentGain">0.0</div>
+        <div class="unit">dB</div>
+      </div>
+    </div>
+    <div class="metrics-grid" style="margin-top: 8px;">
+      <div class="metric-card target">
+        <div class="label">Target</div>
+        <div class="value" id="targetDisplay">-23</div>
+        <div class="unit">LUFS</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">Short-Term</div>
+        <div class="value" id="shortTermLUFS">--</div>
+        <div class="unit">LUFS</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">Integrated</div>
+        <div class="value" id="integratedLUFS">--</div>
+        <div class="unit">LUFS</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="graph-section">
+    <div class="graph-header">
+      <h3>Loudness Graph</h3>
+      <div class="graph-controls">
+        <button class="graph-btn active" data-style="line">Line</button>
+        <button class="graph-btn" data-style="area">Area</button>
+        <button class="graph-btn" data-style="bars">Bars</button>
+      </div>
+    </div>
+    <div class="graph-container">
+      <canvas id="graph" width="776" height="280"></canvas>
+      <div class="graph-legend">
+        <div class="legend-item">
+          <div class="legend-color input"></div>
+          <span>Input</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-color output"></div>
+          <span>Output</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-color target" style="border: 1px dashed var(--graph-target);"></div>
+          <span>Target</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-color gain"></div>
+          <span>Gain</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="settings-section">
+    <div class="settings-toggle" id="settingsToggle">
+      <h3>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 6px;">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        Settings
+      </h3>
+      <svg class="arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+    </div>
+    <div class="settings-panel" id="settingsPanel">
+      <div class="setting-row">
+        <div class="setting-label">
+          Target LUFS
+          <span class="hint">Broadcast: -23, Streaming: -14</span>
+        </div>
+        <div class="setting-input">
+          <input type="range" id="targetLUFS" min="-30" max="-10" value="-23" step="1">
+          <span class="setting-value" id="targetLUFSValue">-23 LUFS</span>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-label">
+          Max Gain
+          <span class="hint">Maximum boost applied</span>
+        </div>
+        <div class="setting-input">
+          <input type="range" id="maxGain" min="0" max="24" value="12" step="1">
+          <span class="setting-value" id="maxGainValue">+12 dB</span>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-label">
+          Min Gain
+          <span class="hint">Maximum cut applied</span>
+        </div>
+        <div class="setting-input">
+          <input type="range" id="minGain" min="-30" max="0" value="-20" step="1">
+          <span class="setting-value" id="minGainValue">-20 dB</span>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-label">
+          Attack Time
+          <span class="hint">Response to louder audio</span>
+        </div>
+        <div class="setting-input">
+          <input type="range" id="attackTime" min="0.01" max="0.5" value="0.05" step="0.01">
+          <span class="setting-value" id="attackTimeValue">50 ms</span>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-label">
+          Release Time
+          <span class="hint">Response to quieter audio</span>
+        </div>
+        <div class="setting-input">
+          <input type="range" id="releaseTime" min="0.05" max="1" value="0.15" step="0.01">
+          <span class="setting-value" id="releaseTimeValue">150 ms</span>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-label">
+          Enable Limiter
+          <span class="hint">Prevent clipping</span>
+        </div>
+        <div class="setting-input">
+          <label class="toggle-switch">
+            <input type="checkbox" id="enableLimiter" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="status-bar" id="statusBar">Ready</div>
+
   <script src="popup.js"></script>
 </body>
 </html>
